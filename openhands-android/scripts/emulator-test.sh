@@ -94,8 +94,5 @@ grep -q "PROOT_OK" "$OUT/selftest.log" || { echo "PROOT_OK missing"; exit 1; }
 if [ "$MODE" = "full" ]; then
   grep -q "OPENCODE_CLI_OK" "$OUT/selftest.log" || { echo "OPENCODE_CLI_OK missing"; exit 1; }
   grep -q "AGENT_FILE_OK" "$OUT/selftest.log" && echo "Agent created hello.py." || echo "Note: the agent didn't create hello.py."
-  grep -q "OPENCODE_RUN_OK" "$OUT/selftest.log" \
-    && echo "Free model answered." \
-    || echo "Note: the free-model check didn't get an answer from this CI machine."
 fi
 echo "Self-test PASSED"

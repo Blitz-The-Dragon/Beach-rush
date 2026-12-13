@@ -288,7 +288,7 @@ class MainActivity : Activity() {
             "New session" to { typeCommand("/new") },
             "Past sessions" to { typeCommand("/sessions") },
             "Undo last change" to { typeCommand("/undo") },
-            "Switch Build / Plan agent" to { sendKey(KeyEvent.KEYCODE_TAB) },
+            "Switch Build / Plan agent" to { terminalView.handleKeyCode(KeyEvent.KEYCODE_TAB, KeyHandler.KEYMOD_SHIFT) },
             "Stop OpenCode's reply (Esc)" to { sendKey(KeyEvent.KEYCODE_ESCAPE) },
             "Send Ctrl+C" to { sendCtrl('c') },
             "Type directly in the terminal" to { showTerminalKeyboard() },

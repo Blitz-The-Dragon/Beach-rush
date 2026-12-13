@@ -27,10 +27,9 @@ The top of the screen is OpenCode's own interface, exactly as on a computer. Bel
 - **Message box:** type normally (autocorrect, voice typing and paste all work), then tap
   the send button. Starting a message with `/` runs an OpenCode command, e.g. `/models`.
   Sending an empty message presses Enter, to confirm a choice in an OpenCode menu.
-- **Keys row:** Esc (stops OpenCode's reply), Tab (switches between the Build and Plan
-  agents), arrows (move through OpenCode's menus), Ctrl, `/models`, `/new`, and ⌨ to type
+- **Keys row:** Esc (stops OpenCode's reply), Tab, arrows (move through OpenCode's menus), Ctrl, `/models`, `/new`, and ⌨ to type
   straight into the terminal.
-- **⋯ menu:** choose a model, new or past sessions, undo, Ctrl+C, text size, help.
+- **⋯ menu:** switch between the Build and Plan agents, choose a model, new or past sessions, undo, Ctrl+C, text size, help.
 - Tap things in OpenCode's interface to select them, swipe to scroll, pinch to zoom.
 - **Your files:** OpenCode works in a folder called `workspace`. It shows up as
   **Pocket Coder** in Android's Files app (and in any app's "open file" screen). Tap
