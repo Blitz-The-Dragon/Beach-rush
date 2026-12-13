@@ -25,6 +25,17 @@ case "$MODE" in
   selftest-basic)
     exec bash "$DIR/selftest.sh"
     ;;
+  selftest-logs)
+    echo "--- OpenCode logs ---"
+    ls -la /root/.local/share/opencode/log/ 2>&1 | tail -n 10
+    for f in $(ls -t /root/.local/share/opencode/log/*.log 2>/dev/null | head -n 2); do
+      echo "=== $f (errors/warnings) ==="
+      grep -iE "error|warn|fail|timeout|exception" "$f" | tail -n 60
+      echo "=== $f (last 120 lines) ==="
+      tail -n 120 "$f"
+    done
+    exit 0
+    ;;
   selftest-full)
     bash "$DIR/selftest.sh" || exit 1
     bash "$DIR/install-opencode.sh" || exit 2
@@ -68,7 +79,7 @@ if [ ! -f "$MARK" ]; then
 fi
 
 cd /root/workspace
-opencode
+opencode --log-level DEBUG
 echo
 echo "OpenCode closed. Type 'opencode' to start it again."
 echo "Other commands: update-opencode, install-openhands"

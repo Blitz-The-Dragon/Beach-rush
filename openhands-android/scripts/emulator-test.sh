@@ -70,6 +70,13 @@ adb shell input keyevent 4
 sleep 3
 shot 5-models-command
 
+# OpenCode's own logs from inside the app's Linux environment.
+adb shell am force-stop "$PKG"
+adb shell am start -W -n "$PKG/.MainActivity" --es selftest logs
+sleep 25
+echo "===== OpenCode logs ====="
+sed -n '/--- OpenCode logs ---/,$p' "$OUT/selftest.log" | tail -n 400
+
 kill "$LOGCAT_PID" 2>/dev/null || true
 adb logcat -d > "$OUT/logcat-full.txt" 2>&1 || true
 
