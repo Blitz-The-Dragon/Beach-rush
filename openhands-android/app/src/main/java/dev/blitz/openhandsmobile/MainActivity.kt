@@ -164,13 +164,22 @@ class MainActivity : Activity() {
         val session = SessionHolder.session ?: return
         val text = inputField.text.toString().trimEnd()
         inputField.setText("")
-        if (text.isEmpty()) {
-            session.write("\r")
-        } else if (text.startsWith("/") && !text.contains('\n')) {
-            typeCommand(text) // typed like keys, so OpenCode's command list opens
-        } else {
-            session.emulator?.paste(text) ?: session.write(text)
-            main.postDelayed({ session.write("\r") }, 80)
+        when {
+            text.isEmpty() -> session.write("\r")
+            // Typed like keys, so OpenCode's command list opens and Enter picks the command.
+            text.startsWith("/") && !text.contains('\n') -> typeCommand(text)
+            // One line: type it as keystrokes. OpenCode handles keys in order, so the
+            // Enter that follows always sees the whole message.
+            !text.contains('\n') && !text.contains('@') -> {
+                session.write(text)
+                main.postDelayed({ session.write("\r") }, 150)
+            }
+            // Several lines (or @-mentions): paste, so newlines stay inside the message.
+            // OpenCode inserts pastes asynchronously, so give it time before Enter.
+            else -> {
+                session.emulator?.paste(text) ?: session.write(text)
+                main.postDelayed({ session.write("\r") }, 700)
+            }
         }
     }
 

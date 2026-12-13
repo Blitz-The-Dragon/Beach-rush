@@ -44,11 +44,18 @@ adb shell input text "Reply%swith%sa%sshort%sfriendly%sgreeting"
 sleep 2
 shot 2-message-typed
 adb shell input keyevent 66
-sleep 75
+sleep 50
 shot 3-opencode-reply
 adb shell input keyevent 4   # back: hide the keyboard if it's up
 sleep 3
 shot 4-reply-no-keyboard
+# A slash command typed in the message box should open OpenCode's model picker.
+adb shell input text "/models"
+adb shell input keyevent 66
+sleep 6
+adb shell input keyevent 4
+sleep 3
+shot 5-models-command
 
 kill "$LOGCAT_PID" 2>/dev/null || true
 adb logcat -d > "$OUT/logcat-full.txt" 2>&1 || true
