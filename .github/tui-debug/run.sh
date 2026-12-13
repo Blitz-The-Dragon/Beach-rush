@@ -23,3 +23,4 @@ done
 echo "===== opencode log (TUI run) ====="
 L=$(ls -t ~/.local/share/opencode/log/*.log | head -n 1)
 grep -v "^\s*$" "$L" | sed -n '/creating instance/,$p' | cut -c1-260 | tail -n 120
+# run 2
