@@ -44,6 +44,17 @@ adb exec-out screencap -p > "$OUT/3-app-after-120s.png" || true
 kill "$LOGCAT_PID" 2>/dev/null || true
 adb logcat -d > "$OUT/logcat-full.txt" 2>&1 || true
 
+# Put the screenshots in the job log too, for tools that can read logs but not artifacts.
+for png in "$OUT"/*.png; do
+  [ -s "$png" ] || continue
+  echo "BEGIN_PNG $(basename "$png")"
+  base64 -w 0 "$png"
+  echo
+  echo "END_PNG"
+done
+echo "===== app log lines (non-selftest) ====="
+grep -E "OHA|TerminalSession|AndroidRuntime|FATAL" "$OUT/logcat-full.txt" | grep -v "I/OHA" | tail -n 60 || true
+
 if [ "$rc" != "0" ]; then
   echo "Self-test FAILED (rc=${rc:-timeout})"
   exit 1
