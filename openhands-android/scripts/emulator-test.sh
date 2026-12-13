@@ -48,12 +48,17 @@ sleep 5
 shot 3a-after-5s
 sleep 25
 shot 3b-after-30s
-# A tap on the terminal reaches OpenCode as a mouse click (new input).
-adb shell input tap 540 300
-sleep 8
-shot 3c-after-tap
-sleep 15
 shot 3-opencode-reply
+# Type straight into the terminal, one key at a time, the way Termux users do.
+adb shell input tap 540 300
+sleep 3
+adb shell input text "Now%sreply%swith%sone%sword"
+sleep 2
+adb shell input keyevent 66
+sleep 8
+shot 3c-terminal-typing-after-8s
+sleep 20
+shot 3d-terminal-typing-after-28s
 adb shell input keyevent 4   # back: hide the keyboard if it's up
 sleep 3
 shot 4-reply-no-keyboard

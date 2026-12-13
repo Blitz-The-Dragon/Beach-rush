@@ -177,15 +177,24 @@ class MainActivity : Activity() {
             // Enter that follows always sees the whole message.
             !text.contains('\n') && !text.contains('@') -> {
                 session.write(text)
-                main.postDelayed({ session.write("\r") }, 150)
+                main.postDelayed({ pressEnter(session) }, 150)
             }
             // Several lines (or @-mentions): paste, so newlines stay inside the message.
             // OpenCode inserts pastes asynchronously, so give it time before Enter.
             else -> {
                 session.emulator?.paste(text) ?: session.write(text)
-                main.postDelayed({ session.write("\r") }, 700)
+                main.postDelayed({ pressEnter(session) }, 700)
             }
         }
+    }
+
+    /**
+     * Enter, then a space and a backspace a moment later. Under proot OpenCode can hold a lone
+     * Enter until the next keystroke arrives; the space releases it, the backspace removes it.
+     */
+    private fun pressEnter(session: TerminalSession) {
+        session.write("\r")
+        main.postDelayed({ session.write(" \u007f") }, 400)
     }
 
     /** Types a slash command into OpenCode's prompt and runs it. */
