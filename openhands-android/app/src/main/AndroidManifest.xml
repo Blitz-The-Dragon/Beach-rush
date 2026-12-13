@@ -27,5 +27,17 @@
         <service
             android:name=".SessionService"
             android:exported="false" />
+
+        <!-- Shows the workspace as "Pocket Coder" in Android's Files app. -->
+        <provider
+            android:name=".WorkspaceDocumentsProvider"
+            android:authorities="dev.blitz.openhandsmobile.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>

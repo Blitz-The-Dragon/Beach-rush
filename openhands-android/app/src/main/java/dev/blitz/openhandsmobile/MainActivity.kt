@@ -3,6 +3,9 @@ package dev.blitz.openhandsmobile
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
+import android.provider.DocumentsContract
+import android.widget.Toast
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -221,6 +224,52 @@ class MainActivity : Activity() {
         if (!text.isNullOrEmpty()) inputField.text.insert(inputField.selectionStart.coerceAtLeast(0), text)
     }
 
+    /**
+     * Opens the workspace in Android's Files app. If this phone's Files app can't open a
+     * location directly, shows the system file picker there instead; a picked file opens.
+     */
+    private fun openFiles() {
+        val root = DocumentsContract.buildRootUri(WorkspaceDocumentsProvider.AUTHORITY, WorkspaceDocumentsProvider.ROOT_ID)
+        val browse = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(root, DocumentsContract.Root.MIME_TYPE_ITEM)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        try {
+            startActivity(browse)
+            return
+        } catch (e: Exception) {
+            Log.w(UbuntuEnv.TAG, "Files app can't open roots directly", e)
+        }
+        val workspaceDoc = DocumentsContract.buildDocumentUri(
+            WorkspaceDocumentsProvider.AUTHORITY,
+            java.io.File(filesDir, "ubuntu/root/workspace").canonicalPath
+        )
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, workspaceDoc)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(pick, REQUEST_PICK_FILE)
+        } catch (e: Exception) {
+            Toast.makeText(this, "No file browser found on this phone", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode != REQUEST_PICK_FILE || resultCode != RESULT_OK || uri == null) return
+        val view = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, contentResolver.getType(uri) ?: "*/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(Intent.createChooser(view, "Open with"))
+        } catch (e: Exception) {
+            Toast.makeText(this, "No app can open this file", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showTerminalKeyboard() {
         terminalView.requestFocus()
         getSystemService(InputMethodManager::class.java).showSoftInput(terminalView, InputMethodManager.SHOW_IMPLICIT)
@@ -239,6 +288,7 @@ class MainActivity : Activity() {
 
     private fun showMenu(anchor: View) {
         val items = listOf(
+            "Open files folder" to { openFiles() },
             "Choose model" to { typeCommand("/models") },
             "New session" to { typeCommand("/new") },
             "Past sessions" to { typeCommand("/sessions") },
@@ -295,6 +345,7 @@ class MainActivity : Activity() {
         keys.addView(chip("→") { sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) })
         ctrlKey = chip("Ctrl") { setCtrl(!ctrlOn) }
         keys.addView(ctrlKey)
+        keys.addView(chip("Files") { openFiles() })
         keys.addView(chip("/models") { typeCommand("/models") })
         keys.addView(chip("/new") { typeCommand("/new") })
         keys.addView(chip("⌨") { showTerminalKeyboard() })
@@ -504,6 +555,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val REQUEST_PICK_FILE = 41
         private const val BG = 0xFF0A0A0A.toInt()
         private const val BAR = 0xFF141414.toInt()
         private const val CHIP = 0xFF262626.toInt()
