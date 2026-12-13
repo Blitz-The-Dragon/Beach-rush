@@ -26,7 +26,7 @@ You need about 3 GB of free space and a 64-bit phone (almost every phone since 2
   photos or other apps' files.
 - The bottom row has keys phone keyboards lack: ESC, TAB, CTRL, ALT, arrows, PASTE.
   CTRL then a letter sends Ctrl+letter (Ctrl+C stops a running command).
-- Pinch, or **A− / A+**, to change the text size.
+- Pinch, or **A− / A+**, to change the text size. It starts small enough to fit OpenHands' screens.
 - The app keeps running in the background (look for the "OpenHands is running"
   notification). Use the notification's **Stop** button to end it.
 - When OpenHands exits you get a normal Linux shell. Type `openhands` to start it again,

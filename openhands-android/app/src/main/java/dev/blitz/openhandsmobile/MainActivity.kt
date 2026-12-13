@@ -152,9 +152,12 @@ class MainActivity : Activity() {
         val root = FrameLayout(this)
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        fontPx = sp(12f)
+        // OpenHands' screens need roughly 64+ columns; fit that across the narrow side of the
+        // screen (monospace glyphs are ~0.6 em wide), but never go above 12sp.
+        val narrowPx = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
         minFontPx = sp(6f)
         maxFontPx = sp(28f)
+        fontPx = (narrowPx / (64 * 0.6f)).toInt().coerceIn(minFontPx, sp(12f))
         terminalView = TerminalView(this, null).apply {
             setBackgroundColor(Color.BLACK)
             isFocusable = true
