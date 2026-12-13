@@ -13,7 +13,7 @@ import java.util.zip.GZIPInputStream
 /**
  * The small Ubuntu environment the agent lives in.
  *
- * Ubuntu's base filesystem ships inside the APK (assets/rootfs.tar.gz). On first launch it is
+ * Ubuntu's base filesystem ships inside the APK (assets/rootfs.tgz). On first launch it is
  * unpacked into the app's private storage and run with proot, which makes it look like a normal
  * Linux machine to the programs inside, with no root access to the phone needed.
  */
@@ -42,7 +42,7 @@ class UbuntuEnv(private val ctx: Context) {
         val dirModes = ArrayList<Pair<File, Int>>()
         val rootPath = rootfs.canonicalPath + File.separator
 
-        val input = GZIPInputStream(BufferedInputStream(ctx.assets.open("rootfs.tar.gz"), 1 shl 16), 1 shl 16)
+        val input = GZIPInputStream(BufferedInputStream(ctx.assets.open("rootfs.tgz"), 1 shl 16), 1 shl 16)
         TarArchiveInputStream(input).use { tar ->
             var count = 0
             while (true) {

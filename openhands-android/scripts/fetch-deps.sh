@@ -77,10 +77,10 @@ ROOTFS_FILE="$(grep -oE "ubuntu-base-24\.04(\.[0-9]+)?-base-${UBUNTU_ARCH}\.tar\
 [ -n "$ROOTFS_FILE" ] || { echo "Ubuntu base tarball not found" >&2; exit 1; }
 echo "Ubuntu base: $ROOTFS_FILE"
 curl -fsSL --retry 3 "$UBUNTU_BASE/SHA256SUMS" -o "$WORK/SHA256SUMS"
-curl -fsSL --retry 3 "$UBUNTU_BASE/$ROOTFS_FILE" -o "$ASSETS/rootfs.tar.gz"
+curl -fsSL --retry 3 "$UBUNTU_BASE/$ROOTFS_FILE" -o "$ASSETS/rootfs.tgz"
 expected="$(grep -E "[ *]$ROOTFS_FILE\$" "$WORK/SHA256SUMS" | awk '{print $1}')"
-actual="$(sha256sum "$ASSETS/rootfs.tar.gz" | awk '{print $1}')"
+actual="$(sha256sum "$ASSETS/rootfs.tgz" | awk '{print $1}')"
 [ -n "$expected" ] && [ "$expected" = "$actual" ] || { echo "Checksum mismatch for $ROOTFS_FILE" >&2; exit 1; }
-tar -tzf "$ASSETS/rootfs.tar.gz" | wc -l | tr -d ' ' > "$ASSETS/rootfs.count"
+tar -tzf "$ASSETS/rootfs.tgz" | wc -l | tr -d ' ' > "$ASSETS/rootfs.count"
 
-echo "Done: $(ls "$JNI" | tr '\n' ' '), rootfs $(du -h "$ASSETS/rootfs.tar.gz" | cut -f1), $(cat "$ASSETS/rootfs.count") entries"
+echo "Done: $(ls "$JNI" | tr '\n' ' '), rootfs $(du -h "$ASSETS/rootfs.tgz" | cut -f1), $(cat "$ASSETS/rootfs.count") entries"

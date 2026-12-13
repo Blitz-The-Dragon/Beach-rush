@@ -45,7 +45,8 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("gz")
+        // .tgz, not .tar.gz: AGP would silently gunzip a .gz asset.
+        noCompress += listOf("tgz")
     }
 
     compileOptions {
