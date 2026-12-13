@@ -44,7 +44,15 @@ adb shell input text "Reply%swith%sa%sshort%sfriendly%sgreeting"
 sleep 2
 shot 2-message-typed
 adb shell input keyevent 66
-sleep 50
+sleep 5
+shot 3a-after-5s
+sleep 25
+shot 3b-after-30s
+# A tap on the terminal reaches OpenCode as a mouse click (new input).
+adb shell input tap 540 300
+sleep 8
+shot 3c-after-tap
+sleep 15
 shot 3-opencode-reply
 adb shell input keyevent 4   # back: hide the keyboard if it's up
 sleep 3

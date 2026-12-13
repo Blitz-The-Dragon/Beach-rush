@@ -36,6 +36,17 @@ case "$MODE" in
     rc=$?
     tail -n 40 /tmp/opencode-run.txt
     if grep -q "PONG" /tmp/opencode-run.txt; then echo "OPENCODE_RUN_OK"; else echo "OPENCODE_RUN_FAILED rc=$rc"; fi
+    # Do Bun timers (which OpenCode uses to submit a message) fire on their own here?
+    echo "--- timer checks ---"
+    BUN_BE_BUN=1 timeout 20 opencode -e 'const s=Date.now(); setTimeout(()=>setTimeout(()=>console.log("TIMER_PLAIN_MS", Date.now()-s),0),300)' 2>&1 | tail -n 3
+    cat > /tmp/ttytimer.js <<'JS'
+if (process.stdin.isTTY) process.stdin.setRawMode(true);
+process.stdin.on("data", () => {});
+const s = Date.now();
+setTimeout(() => setTimeout(() => { console.log("TIMER_TTY_MS", Date.now() - s); process.exit(0); }, 0), 300);
+JS
+    BUN_BE_BUN=1 timeout 20 script -qec "opencode /tmp/ttytimer.js" /dev/null 2>&1 | tail -n 3
+    echo "(timer checks done)"
     if command -v opencode >/dev/null && timeout 120 opencode --version >/dev/null 2>&1; then
       echo "OPENCODE_CLI_OK"
       exit 0
