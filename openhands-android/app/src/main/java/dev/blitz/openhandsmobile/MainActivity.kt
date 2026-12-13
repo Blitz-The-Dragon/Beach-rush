@@ -191,13 +191,8 @@ class MainActivity : Activity() {
         }
     }
 
-    /**
-     * Enter, then a space and a backspace a moment later. Under proot OpenCode can hold a lone
-     * Enter until the next keystroke arrives; the space releases it, the backspace removes it.
-     */
     private fun pressEnter(session: TerminalSession) {
         session.write("\r")
-        main.postDelayed({ session.write(" \u007f") }, 400)
     }
 
     /** Types a slash command into OpenCode's prompt and runs it. */

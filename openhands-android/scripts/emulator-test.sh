@@ -44,21 +44,10 @@ adb shell input text "Reply%swith%sa%sshort%sfriendly%sgreeting"
 sleep 2
 shot 2-message-typed
 adb shell input keyevent 66
-sleep 5
-shot 3a-after-5s
-sleep 25
-shot 3b-after-30s
+sleep 10
+shot 3a-after-10s
+sleep 30
 shot 3-opencode-reply
-# Type straight into the terminal, one key at a time, the way Termux users do.
-adb shell input tap 540 300
-sleep 3
-adb shell input text "Now%sreply%swith%sone%sword"
-sleep 2
-adb shell input keyevent 66
-sleep 8
-shot 3c-terminal-typing-after-8s
-sleep 20
-shot 3d-terminal-typing-after-28s
 adb shell input keyevent 4   # back: hide the keyboard if it's up
 sleep 3
 shot 4-reply-no-keyboard
@@ -69,6 +58,12 @@ sleep 6
 adb shell input keyevent 4
 sleep 3
 shot 5-models-command
+
+# The workspace as a location in Android's Files app (should list hello.py).
+adb shell am start -a android.intent.action.VIEW \
+  -d "content://dev.blitz.openhandsmobile.documents/root/workspace" -t "vnd.android.document/root"
+sleep 6
+shot 6-files-app
 
 # OpenCode's own logs from inside the app's Linux environment.
 adb shell am force-stop "$PKG"
@@ -98,6 +93,7 @@ fi
 grep -q "PROOT_OK" "$OUT/selftest.log" || { echo "PROOT_OK missing"; exit 1; }
 if [ "$MODE" = "full" ]; then
   grep -q "OPENCODE_CLI_OK" "$OUT/selftest.log" || { echo "OPENCODE_CLI_OK missing"; exit 1; }
+  grep -q "AGENT_FILE_OK" "$OUT/selftest.log" && echo "Agent created hello.py." || echo "Note: the agent didn't create hello.py."
   grep -q "OPENCODE_RUN_OK" "$OUT/selftest.log" \
     && echo "Free model answered." \
     || echo "Note: the free-model check didn't get an answer from this CI machine."

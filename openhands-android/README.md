@@ -1,6 +1,6 @@
 # Pocket Coder (unofficial)
 
-An Android app that runs the [OpenCode](https://opencode.ai) CLI on your phone, inside its own
+An Android app that runs the [OpenCode](https://opencode.ai) 2 CLI on your phone, inside its own
 small Ubuntu Linux environment. It uses OpenCode's free models, so there's no account or
 API key to set up. No Termux, no root, no PC needed.
 
@@ -32,7 +32,10 @@ The top of the screen is OpenCode's own interface, exactly as on a computer. Bel
   straight into the terminal.
 - **⋯ menu:** choose a model, new or past sessions, undo, Ctrl+C, text size, help.
 - Tap things in OpenCode's interface to select them, swipe to scroll, pinch to zoom.
-- OpenCode works in `/root/workspace` inside the app's Linux environment. It can't see your
+- **Your files:** OpenCode works in a folder called `workspace`. It shows up as
+  **Pocket Coder** in Android's Files app (and in any app's "open file" screen). Tap
+  **Files** in the keys row, or *Open files folder* in the ⋯ menu, to go there. From there
+  you can open, share, or copy anything OpenCode made to Downloads. OpenCode can't see your
   photos or other apps' files.
 - The app keeps running in the background (look for the "OpenCode is running"
   notification). Use its **Stop** button to end it.
@@ -88,7 +91,8 @@ bash scripts/fetch-deps.sh arm64-v8a
   it up for proot (DNS, stand-ins for hidden /proc files).
 - The terminal is Termux's terminal-view library. It runs proot, which starts
   `/opt/pocket-coder/launch.sh` inside Ubuntu. On first run that calls
-  `install-opencode.sh` (OpenCode's official installer), then starts OpenCode.
+  `install-opencode.sh` (OpenCode's official OpenCode 2 installer), then starts OpenCode.
+- `WorkspaceDocumentsProvider.kt` shows the workspace in Android's Files app.
 
 ## Licenses
 
