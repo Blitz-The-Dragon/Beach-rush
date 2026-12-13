@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.apk
+# Downloaded by scripts/fetch-deps.sh at build time
+app/src/main/jniLibs/
+app/src/main/assets/rootfs.tar.gz
+app/src/main/assets/rootfs.count
