@@ -15,6 +15,18 @@ import com.termux.terminal.TerminalSession
 object SessionHolder {
     @Volatile
     var session: TerminalSession? = null
+
+    /** Set once a self-test has started in this process, so a recreated screen doesn't start another. */
+    @Volatile
+    var selftestStarted = false
+
+    private val setupLock = Any()
+
+    /** Unpacks/prepares Ubuntu. Only one caller works at a time; later callers find it done. */
+    fun ensureReady(env: UbuntuEnv, progress: (Int, Int) -> Unit) = synchronized(setupLock) {
+        if (!env.isRootfsReady()) env.extractRootfs(progress)
+        env.prepare()
+    }
 }
 
 /**

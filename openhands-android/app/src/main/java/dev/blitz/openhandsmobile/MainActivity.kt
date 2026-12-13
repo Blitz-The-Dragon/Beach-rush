@@ -95,15 +95,19 @@ class MainActivity : Activity() {
             try {
                 if (!env.isRootfsReady()) {
                     main.post { statusText.text = "Unpacking Linux (first launch only, about a minute)…" }
-                    env.extractRootfs { done, total ->
-                        main.post {
-                            progressBar.isIndeterminate = total <= 0
-                            if (total > 0) { progressBar.max = total; progressBar.progress = done }
-                        }
+                }
+                SessionHolder.ensureReady(env) { done, total ->
+                    main.post {
+                        progressBar.isIndeterminate = total <= 0
+                        if (total > 0) { progressBar.max = total; progressBar.progress = done }
                     }
                 }
-                env.prepare()
-                main.post { startSession() }
+                main.post {
+                    if (isDestroyed) return@post // a rebuilt screen does its own start
+                    // The screen may have been rebuilt while we worked; reuse a session if one started.
+                    val existing = SessionHolder.session
+                    if (existing != null && existing.isRunning) attach(existing) else startSession()
+                }
             } catch (e: Throwable) {
                 Log.e(UbuntuEnv.TAG, "Setup failed", e)
                 main.post { showOverlay("Setup failed:\n${e.message ?: e}", showRestart = true) }
@@ -132,13 +136,14 @@ class MainActivity : Activity() {
     /** Used by the GitHub build to check the environment on an emulator. Logs to tag "OHA". */
     private fun runSelfTest(mode: String) {
         showOverlay("Running self-test ($mode)…", showProgress = true)
+        if (SessionHolder.selftestStarted) return
+        SessionHolder.selftestStarted = true
         Thread {
             var rc = -1
             try {
-                if (!env.isRootfsReady()) {
-                    env.extractRootfs { done, total -> if (done % 2000 == 0) Log.i(UbuntuEnv.TAG, "unpack $done/$total") }
+                SessionHolder.ensureReady(env) { done, total ->
+                    if (done % 2000 == 0) Log.i(UbuntuEnv.TAG, "unpack $done/$total")
                 }
-                env.prepare()
                 Log.i(UbuntuEnv.TAG, "rootfs ready")
                 val pb = ProcessBuilder(env.prootCommand(listOf("/bin/bash", "/opt/pocket-coder/launch.sh", "selftest-$mode")))
                 pb.redirectErrorStream(true)

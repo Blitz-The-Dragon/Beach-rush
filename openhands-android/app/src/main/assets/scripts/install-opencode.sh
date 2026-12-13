@@ -21,7 +21,10 @@ if ! command -v curl >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 || ! co
 fi
 
 step "Installing OpenCode"
-curl -fsSL https://opencode.ai/install | bash || fail "Couldn't download OpenCode."
+echo "Downloading OpenCode (about 50 MB)…"
+# Piped through cat so the installer prints plain lines instead of a progress bar,
+# which doesn't draw well on a narrow phone screen.
+curl -fsSL https://opencode.ai/install | bash 2>&1 | cat || fail "Couldn't download OpenCode."
 hash -r
 command -v opencode >/dev/null 2>&1 || fail "OpenCode didn't install."
 ln -sf "$(command -v opencode)" /usr/local/bin/opencode
