@@ -1,5 +1,5 @@
 {
-  "name": "OpenHands Mobile (Android APK build)",
+  "name": "Pocket Coder (Android APK build)",
   "image": "mcr.microsoft.com/devcontainers/java:17",
   "remoteEnv": {
     "ANDROID_HOME": "/home/vscode/android-sdk"

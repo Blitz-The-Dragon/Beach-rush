@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Installs the APK on a running emulator, runs the in-app self-test, then opens the app
-# normally and takes screenshots. Usage: emulator-test.sh <apk> [basic|full] [output-dir]
+# Installs the APK on a running emulator, runs the in-app self-test, then uses the app the
+# way a person would: open it, type a message in the message box, send it, and take
+# screenshots of OpenCode's reply. Usage: emulator-test.sh <apk> [basic|full] [output-dir]
 set -uo pipefail
 
 APK="$1"
@@ -10,6 +11,8 @@ PKG="dev.blitz.openhandsmobile"
 mkdir -p "$OUT"
 
 if [ "$MODE" = "full" ]; then LIMIT=2700; else LIMIT=600; fi
+
+shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; }
 
 adb install -r "$APK" || { echo "adb install failed"; exit 1; }
 adb logcat -c
@@ -28,18 +31,24 @@ while (( SECONDS - start < LIMIT )); do
   fi
   echo "[$((SECONDS - start))s] $(tail -n 1 "$OUT/selftest.log" | cut -c1-160)"
 done
-adb exec-out screencap -p > "$OUT/1-selftest-screen.png" || true
 
-echo "===== self-test log (last 150 lines) ====="
-tail -n 150 "$OUT/selftest.log"
+echo "===== self-test log (last 120 lines) ====="
+tail -n 120 "$OUT/selftest.log"
 
-# Open the app the way a person would and see what the screen shows.
+# Use the app like a person.
 adb shell am force-stop "$PKG"
 adb shell am start -W -n "$PKG/.MainActivity"
-sleep 45
-adb exec-out screencap -p > "$OUT/2-app-after-45s.png" || true
+sleep 60
+shot 1-opencode-start
+adb shell input text "Reply%swith%sa%sshort%sfriendly%sgreeting"
+sleep 2
+shot 2-message-typed
+adb shell input keyevent 66
 sleep 75
-adb exec-out screencap -p > "$OUT/3-app-after-120s.png" || true
+shot 3-opencode-reply
+adb shell input keyevent 4   # back: hide the keyboard if it's up
+sleep 3
+shot 4-reply-no-keyboard
 
 kill "$LOGCAT_PID" 2>/dev/null || true
 adb logcat -d > "$OUT/logcat-full.txt" 2>&1 || true
@@ -52,8 +61,8 @@ for png in "$OUT"/*.png; do
   echo
   echo "END_PNG"
 done
-echo "===== app log lines (non-selftest) ====="
-grep -E "OHA|TerminalSession|AndroidRuntime|FATAL" "$OUT/logcat-full.txt" | grep -v "I/OHA" | tail -n 60 || true
+echo "===== app warnings/errors ====="
+grep -E " (E|W)/(OHA|AndroidRuntime|TerminalSession|TerminalView)|FATAL" "$OUT/logcat-full.txt" | tail -n 40 || true
 
 if [ "$rc" != "0" ]; then
   echo "Self-test FAILED (rc=${rc:-timeout})"
@@ -61,6 +70,9 @@ if [ "$rc" != "0" ]; then
 fi
 grep -q "PROOT_OK" "$OUT/selftest.log" || { echo "PROOT_OK missing"; exit 1; }
 if [ "$MODE" = "full" ]; then
-  grep -q "OPENHANDS_CLI_OK" "$OUT/selftest.log" || { echo "OPENHANDS_CLI_OK missing"; exit 1; }
+  grep -q "OPENCODE_CLI_OK" "$OUT/selftest.log" || { echo "OPENCODE_CLI_OK missing"; exit 1; }
+  grep -q "OPENCODE_RUN_OK" "$OUT/selftest.log" \
+    && echo "Free model answered." \
+    || echo "Note: the free-model check didn't get an answer from this CI machine."
 fi
 echo "Self-test PASSED"

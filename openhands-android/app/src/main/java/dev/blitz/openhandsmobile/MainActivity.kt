@@ -5,9 +5,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -16,11 +18,14 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import com.termux.terminal.KeyHandler
@@ -30,6 +35,11 @@ import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 
+/**
+ * One screen: OpenCode's own terminal UI on top, and phone-style controls below it:
+ * a row of keys phones lack, and a normal text box (autocorrect, voice typing, paste)
+ * whose Send button types the message into OpenCode.
+ */
 class MainActivity : Activity() {
 
     private lateinit var env: UbuntuEnv
@@ -39,11 +49,11 @@ class MainActivity : Activity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var restartButton: Button
     private lateinit var ctrlKey: TextView
-    private lateinit var altKey: TextView
+    private lateinit var inputField: EditText
+    private lateinit var monoFont: Typeface
 
     private val main = Handler(Looper.getMainLooper())
     private var ctrlOn = false
-    private var altOn = false
     private var fontPx = 0
     private var minFontPx = 0
     private var maxFontPx = 0
@@ -51,6 +61,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         env = UbuntuEnv(applicationContext)
+        monoFont = try {
+            Typeface.createFromAsset(assets, "fonts/JetBrainsMono-Regular.ttf")
+        } catch (e: Exception) {
+            Typeface.MONOSPACE
+        }
         buildUi()
 
         val selftest = intent?.getStringExtra("selftest")
@@ -79,7 +94,7 @@ class MainActivity : Activity() {
         Thread {
             try {
                 if (!env.isRootfsReady()) {
-                    main.post { statusText.text = "Unpacking Ubuntu (first launch only, about a minute)…" }
+                    main.post { statusText.text = "Unpacking Linux (first launch only, about a minute)…" }
                     env.extractRootfs { done, total ->
                         main.post {
                             progressBar.isIndeterminate = total <= 0
@@ -97,7 +112,7 @@ class MainActivity : Activity() {
     }
 
     private fun startSession() {
-        val cmd = env.prootCommand(listOf("/bin/bash", "/opt/openhands-android/launch.sh"))
+        val cmd = env.prootCommand(listOf("/bin/bash", "/opt/pocket-coder/launch.sh"))
         val envArray = env.hostEnv().map { "${it.key}=${it.value}" }.toTypedArray()
         val session = TerminalSession(cmd[0], filesDir.path, cmd.toTypedArray(), envArray, 5000, sessionClient)
         SessionHolder.session = session
@@ -109,8 +124,7 @@ class MainActivity : Activity() {
         overlay.visibility = View.GONE
         session.updateTerminalSessionClient(sessionClient)
         terminalView.attachSession(session)
-        terminalView.requestFocus()
-        main.postDelayed({ showKeyboard() }, 300)
+        inputField.requestFocus()
     }
 
     // ---------------------------------------------------------------- self-test (CI)
@@ -126,7 +140,7 @@ class MainActivity : Activity() {
                 }
                 env.prepare()
                 Log.i(UbuntuEnv.TAG, "rootfs ready")
-                val pb = ProcessBuilder(env.prootCommand(listOf("/bin/bash", "/opt/openhands-android/launch.sh", "selftest-$mode")))
+                val pb = ProcessBuilder(env.prootCommand(listOf("/bin/bash", "/opt/pocket-coder/launch.sh", "selftest-$mode")))
                 pb.redirectErrorStream(true)
                 pb.directory(filesDir)
                 pb.environment().clear()
@@ -143,73 +157,204 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    // ---------------------------------------------------------------- sending input
+
+    /** Types the message box into OpenCode and presses Enter. Empty box = just Enter. */
+    private fun sendInput() {
+        val session = SessionHolder.session ?: return
+        val text = inputField.text.toString().trimEnd()
+        inputField.setText("")
+        if (text.isEmpty()) {
+            session.write("\r")
+        } else if (text.startsWith("/") && !text.contains('\n')) {
+            typeCommand(text) // typed like keys, so OpenCode's command list opens
+        } else {
+            session.emulator?.paste(text) ?: session.write(text)
+            main.postDelayed({ session.write("\r") }, 80)
+        }
+    }
+
+    /** Types a slash command into OpenCode's prompt and runs it. */
+    private fun typeCommand(command: String) {
+        val session = SessionHolder.session ?: return
+        session.write(command)
+        main.postDelayed({ session.write("\r") }, 250)
+    }
+
+    private fun sendKey(keyCode: Int) {
+        if (terminalView.mTermSession == null) return
+        val mod = if (ctrlOn) KeyHandler.KEYMOD_CTRL else 0
+        terminalView.handleKeyCode(keyCode, mod)
+        setCtrl(false)
+    }
+
+    private fun sendCtrl(letter: Char) {
+        SessionHolder.session?.write(byteArrayOf((letter.uppercaseChar().code - 64).toByte()), 0, 1)
+    }
+
+    private fun pasteClipboard() {
+        val cm = getSystemService(ClipboardManager::class.java)
+        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        if (!text.isNullOrEmpty()) inputField.text.insert(inputField.selectionStart.coerceAtLeast(0), text)
+    }
+
+    private fun showTerminalKeyboard() {
+        terminalView.requestFocus()
+        getSystemService(InputMethodManager::class.java).showSoftInput(terminalView, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun setCtrl(on: Boolean) {
+        ctrlOn = on
+        ctrlKey.setTextColor(if (on) ACCENT else TEXT)
+        (ctrlKey.background as? GradientDrawable)?.setColor(if (on) CHIP_ACTIVE else CHIP)
+    }
+
+    private fun changeFont(deltaPx: Int) {
+        fontPx = (fontPx + deltaPx).coerceIn(minFontPx, maxFontPx)
+        terminalView.setTextSize(fontPx)
+    }
+
+    private fun showMenu(anchor: View) {
+        val items = listOf(
+            "Choose model" to { typeCommand("/models") },
+            "New session" to { typeCommand("/new") },
+            "Past sessions" to { typeCommand("/sessions") },
+            "Undo last change" to { typeCommand("/undo") },
+            "Switch Build / Plan agent" to { sendKey(KeyEvent.KEYCODE_TAB) },
+            "Stop OpenCode's reply (Esc)" to { sendKey(KeyEvent.KEYCODE_ESCAPE) },
+            "Send Ctrl+C" to { sendCtrl('c') },
+            "Type directly in the terminal" to { showTerminalKeyboard() },
+            "Bigger text" to { changeFont(sp(1f)) },
+            "Smaller text" to { changeFont(-sp(1f)) },
+            "OpenCode help" to { typeCommand("/help") },
+        )
+        val menu = PopupMenu(this, anchor)
+        items.forEachIndexed { i, (label, _) -> menu.menu.add(0, i, i, label) }
+        menu.setOnMenuItemClickListener { item -> items[item.itemId].second(); true }
+        menu.show()
+    }
+
     // ---------------------------------------------------------------- UI
 
     private fun buildUi() {
-        window.statusBarColor = Color.BLACK
-        window.navigationBarColor = Color.BLACK
+        window.statusBarColor = BG
+        window.navigationBarColor = BAR
 
-        val root = FrameLayout(this)
+        // Big enough to read, small enough for ~48 columns across the narrow side of the screen.
+        val narrowPx = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+        minFontPx = sp(8f)
+        maxFontPx = sp(24f)
+        fontPx = (narrowPx / (48 * 0.6f)).toInt().coerceIn(sp(10f), sp(13f))
+
+        val root = FrameLayout(this).apply { setBackgroundColor(BG) }
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // OpenHands' screens need roughly 64+ columns; fit that across the narrow side of the
-        // screen (monospace glyphs are ~0.6 em wide), but never go above 12sp.
-        val narrowPx = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
-        minFontPx = sp(6f)
-        maxFontPx = sp(28f)
-        fontPx = (narrowPx / (64 * 0.6f)).toInt().coerceIn(minFontPx, sp(12f))
         terminalView = TerminalView(this, null).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(BG)
             isFocusable = true
             isFocusableInTouchMode = true
             setTerminalViewClient(viewClient)
             setTextSize(fontPx)
-            setTypeface(Typeface.MONOSPACE)
+            setTypeface(monoFont)
         }
         column.addView(terminalView, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
-        val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        keys.addView(key("ESC") { sendKey(KeyEvent.KEYCODE_ESCAPE) })
-        keys.addView(key("TAB") { sendKey(KeyEvent.KEYCODE_TAB) })
-        ctrlKey = key("CTRL") { ctrlOn = !ctrlOn; refreshModifierKeys() }
+        // Keys row
+        val keys = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(6), dp(6), dp(6), 0)
+        }
+        keys.addView(chip("Esc") { sendKey(KeyEvent.KEYCODE_ESCAPE) })
+        keys.addView(chip("Tab") { sendKey(KeyEvent.KEYCODE_TAB) })
+        keys.addView(chip("↑") { sendKey(KeyEvent.KEYCODE_DPAD_UP) })
+        keys.addView(chip("↓") { sendKey(KeyEvent.KEYCODE_DPAD_DOWN) })
+        keys.addView(chip("←") { sendKey(KeyEvent.KEYCODE_DPAD_LEFT) })
+        keys.addView(chip("→") { sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) })
+        ctrlKey = chip("Ctrl") { setCtrl(!ctrlOn) }
         keys.addView(ctrlKey)
-        altKey = key("ALT") { altOn = !altOn; refreshModifierKeys() }
-        keys.addView(altKey)
-        keys.addView(key("←") { sendKey(KeyEvent.KEYCODE_DPAD_LEFT) })
-        keys.addView(key("↓") { sendKey(KeyEvent.KEYCODE_DPAD_DOWN) })
-        keys.addView(key("↑") { sendKey(KeyEvent.KEYCODE_DPAD_UP) })
-        keys.addView(key("→") { sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) })
-        keys.addView(key("PASTE") { pasteClipboard() })
-        keys.addView(key("⌨") { showKeyboard() })
-        keys.addView(key("A-") { changeFont(-sp(1f)) })
-        keys.addView(key("A+") { changeFont(sp(1f)) })
-        val keyScroller = HorizontalScrollView(this).apply {
-            setBackgroundColor(0xFF1F2937.toInt())
+        keys.addView(chip("/models") { typeCommand("/models") })
+        keys.addView(chip("/new") { typeCommand("/new") })
+        keys.addView(chip("⌨") { showTerminalKeyboard() })
+        val keysScroller = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
+            setBackgroundColor(BAR)
             addView(keys)
         }
-        column.addView(keyScroller, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        column.addView(keysScroller, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        // Message row
+        val inputRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setBackgroundColor(BAR)
+            setPadding(dp(8), dp(6), dp(8), dp(8))
+        }
+        val menuButton = roundButton("⋯", CHIP, TEXT) { }
+        menuButton.setOnClickListener { showMenu(menuButton) }
+        inputRow.addView(menuButton, LinearLayout.LayoutParams(dp(44), dp(44)))
+        inputField = EditText(this).apply {
+            hint = "Message OpenCode…"
+            setHintTextColor(HINT)
+            setTextColor(TEXT)
+            textSize = 15f
+            typeface = monoFont
+            background = rounded(FIELD, dp(22).toFloat())
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            minHeight = dp(44)
+            maxLines = 5
+            // Wraps like a chat box, but the keyboard shows a Send key instead of Enter.
+            setRawInputType(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                    InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+            )
+            setHorizontallyScrolling(false)
+            imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setOnEditorActionListener { _, actionId, event ->
+                when {
+                    actionId == EditorInfo.IME_ACTION_SEND -> { sendInput(); true }
+                    event != null && event.keyCode == KeyEvent.KEYCODE_ENTER -> {
+                        if (event.action == KeyEvent.ACTION_DOWN) sendInput()
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+        inputRow.addView(inputField, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            marginStart = dp(8)
+            marginEnd = dp(8)
+        })
+        inputRow.addView(roundButton("↑", ACCENT, Color.BLACK) { sendInput() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        column.addView(inputRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(column, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
+        // Setup / error overlay
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(BG)
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isClickable = true
         }
         overlay.addView(TextView(this).apply {
-            text = "OpenHands Mobile"
-            setTextColor(0xFFFBBF24.toInt())
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
+            text = "Pocket Coder"
+            setTextColor(ACCENT)
+            textSize = 26f
+            typeface = Typeface.create(monoFont, Typeface.BOLD)
+            gravity = Gravity.CENTER
+        })
+        overlay.addView(TextView(this).apply {
+            text = "OpenCode on your phone"
+            setTextColor(HINT)
+            textSize = 14f
+            typeface = monoFont
             gravity = Gravity.CENTER
         })
         statusText = TextView(this).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT)
             textSize = 15f
             gravity = Gravity.CENTER
-            setPadding(0, dp(16), 0, dp(16))
+            setPadding(0, dp(24), 0, dp(16))
         }
         overlay.addView(statusText)
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true }
@@ -232,50 +377,35 @@ class MainActivity : Activity() {
         restartButton.visibility = if (showRestart) View.VISIBLE else View.GONE
     }
 
-    private fun key(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+    private fun chip(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
         text = label
-        setTextColor(Color.WHITE)
-        textSize = 15f
-        typeface = Typeface.MONOSPACE
+        setTextColor(TEXT)
+        textSize = 14f
+        typeface = monoFont
         gravity = Gravity.CENTER
-        minWidth = dp(48)
-        setPadding(dp(12), dp(11), dp(12), dp(11))
-        val ripple = TypedValue()
-        context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
-        setBackgroundResource(ripple.resourceId)
+        minWidth = dp(44)
+        minHeight = dp(36)
+        setPadding(dp(12), 0, dp(12), 0)
+        background = rounded(CHIP, dp(8).toFloat())
+        layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, dp(36)).apply { marginEnd = dp(6) }
+        isClickable = true
         setOnClickListener { onClick() }
     }
 
-    private fun refreshModifierKeys() {
-        ctrlKey.setTextColor(if (ctrlOn) 0xFFFBBF24.toInt() else Color.WHITE)
-        altKey.setTextColor(if (altOn) 0xFFFBBF24.toInt() else Color.WHITE)
+    private fun roundButton(label: String, bg: Int, fg: Int, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        setTextColor(fg)
+        textSize = 20f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        background = rounded(bg, dp(22).toFloat())
+        isClickable = true
+        setOnClickListener { onClick() }
     }
 
-    private fun sendKey(keyCode: Int) {
-        if (terminalView.mTermSession == null) return
-        var mod = 0
-        if (ctrlOn) mod = mod or KeyHandler.KEYMOD_CTRL
-        if (altOn) mod = mod or KeyHandler.KEYMOD_ALT
-        terminalView.handleKeyCode(keyCode, mod)
-        ctrlOn = false
-        altOn = false
-        refreshModifierKeys()
-    }
-
-    private fun pasteClipboard() {
-        val cm = getSystemService(ClipboardManager::class.java)
-        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
-        if (!text.isNullOrEmpty()) SessionHolder.session?.emulator?.paste(text)
-    }
-
-    private fun showKeyboard() {
-        terminalView.requestFocus()
-        getSystemService(InputMethodManager::class.java).showSoftInput(terminalView, InputMethodManager.SHOW_IMPLICIT)
-    }
-
-    private fun changeFont(deltaPx: Int) {
-        fontPx = (fontPx + deltaPx).coerceIn(minFontPx, maxFontPx)
-        terminalView.setTextSize(fontPx)
+    private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radius
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -296,7 +426,11 @@ class MainActivity : Activity() {
             if (text == null) return
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("terminal", text))
         }
-        override fun onPasteTextFromClipboard(session: TerminalSession?) = pasteClipboard()
+        override fun onPasteTextFromClipboard(session: TerminalSession?) {
+            val cm = getSystemService(ClipboardManager::class.java)
+            val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString()
+            if (!text.isNullOrEmpty()) session?.emulator?.paste(text)
+        }
         override fun onBell(session: TerminalSession) = Unit
         override fun onColorsChanged(session: TerminalSession) = terminalView.invalidate()
         override fun onTerminalCursorStateChange(state: Boolean) = Unit
@@ -318,7 +452,8 @@ class MainActivity : Activity() {
             }
             return scale
         }
-        override fun onSingleTapUp(e: MotionEvent?) = showKeyboard()
+        // Taps go to OpenCode as clicks; the message box stays the place to type.
+        override fun onSingleTapUp(e: MotionEvent?) = Unit
         override fun shouldBackButtonBeMappedToEscape(): Boolean = false
         override fun shouldEnforceCharBasedInput(): Boolean = true
         override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
@@ -328,11 +463,11 @@ class MainActivity : Activity() {
         override fun onKeyUp(keyCode: Int, e: KeyEvent?): Boolean = false
         override fun onLongPress(event: MotionEvent?): Boolean = false
         override fun readControlKey(): Boolean = ctrlOn
-        override fun readAltKey(): Boolean = altOn
+        override fun readAltKey(): Boolean = false
         override fun readShiftKey(): Boolean = false
         override fun readFnKey(): Boolean = false
         override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?): Boolean {
-            if (ctrlOn || altOn) main.post { ctrlOn = false; altOn = false; refreshModifierKeys() }
+            if (ctrlOn) main.post { setCtrl(false) }
             return false
         }
         override fun onEmulatorSet() = Unit
@@ -343,5 +478,16 @@ class MainActivity : Activity() {
         override fun logVerbose(tag: String?, message: String?) { Log.v(tag, message.orEmpty()) }
         override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) { Log.e(tag, message.orEmpty(), e) }
         override fun logStackTrace(tag: String?, e: Exception?) { Log.e(tag, "error", e) }
+    }
+
+    companion object {
+        private const val BG = 0xFF0A0A0A.toInt()
+        private const val BAR = 0xFF141414.toInt()
+        private const val CHIP = 0xFF262626.toInt()
+        private const val CHIP_ACTIVE = 0xFF3A2E1A.toInt()
+        private const val FIELD = 0xFF1E1E1E.toInt()
+        private const val TEXT = 0xFFEEEEEE.toInt()
+        private const val HINT = 0xFF808080.toInt()
+        private const val ACCENT = 0xFFF5A742.toInt()
     }
 }

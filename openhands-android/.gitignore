@@ -6,3 +6,4 @@ local.properties
 app/src/main/jniLibs/
 app/src/main/assets/rootfs.tgz
 app/src/main/assets/rootfs.count
+app/src/main/assets/fonts/

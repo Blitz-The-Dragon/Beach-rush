@@ -1,4 +1,4 @@
-name: OpenHands Mobile APK
+name: Pocket Coder APK
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       test_mode:
-        description: "Emulator test: basic (environment only) or full (also installs OpenHands)"
+        description: "Emulator test: basic (environment only) or full (also installs OpenCode)"
         default: full
         type: choice
         options: [basic, full]
@@ -45,13 +45,13 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace assembleDebug -Poha.abi="${{ matrix.abi }}" -Poha.versionCode="${{ github.run_number }}"
       - name: Name the APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "OpenHands-Mobile-${{ matrix.abi }}.apk"
-          ls -la OpenHands-Mobile-*.apk
-          unzip -l "OpenHands-Mobile-${{ matrix.abi }}.apk" | grep -E "lib/|assets/" || true
+          cp app/build/outputs/apk/debug/app-debug.apk "Pocket-Coder-${{ matrix.abi }}.apk"
+          ls -la Pocket-Coder-*.apk
+          unzip -l "Pocket-Coder-${{ matrix.abi }}.apk" | grep -E "lib/|assets/" || true
       - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.abi }}
-          path: openhands-android/OpenHands-Mobile-${{ matrix.abi }}.apk
+          path: openhands-android/Pocket-Coder-${{ matrix.abi }}.apk
           if-no-files-found: error
 
   emulator-test:
@@ -76,11 +76,12 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          profile: pixel_5
           ram-size: 4096M
           disk-size: 8G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash openhands-android/scripts/emulator-test.sh apk/OpenHands-Mobile-x86_64.apk ${{ inputs.test_mode || 'full' }} test-output
+          script: bash openhands-android/scripts/emulator-test.sh apk/Pocket-Coder-x86_64.apk ${{ inputs.test_mode || 'full' }} test-output
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -101,9 +102,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="openhands-mobile-v${{ github.run_number }}"
+          TAG="pocket-coder-v${{ github.run_number }}"
           gh release create "$TAG" dist/*.apk \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
-            --title "OpenHands Mobile build ${{ github.run_number }}" \
-            --notes "Unofficial Android app for OpenHands (formerly OpenDevin). Install **OpenHands-Mobile-arm64-v8a.apk** on your phone. The x86_64 file is for Chromebooks and emulators. See openhands-android/README.md on the openhands-android branch."
+            --title "Pocket Coder build ${{ github.run_number }}" \
+            --notes "Pocket Coder runs the OpenCode CLI, with its free models, on your phone. Unofficial: not made by the OpenCode team. Install **Pocket-Coder-arm64-v8a.apk** on your phone. The x86_64 file is for Chromebooks and emulators. Details: openhands-android/README.md on the openhands-android branch."

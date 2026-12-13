@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the phone (arm64) APK inside a GitHub Codespace. Runs automatically when the
-# "OpenHands Mobile" dev container is created; you can also run it by hand.
+# "Pocket Coder" dev container is created; you can also run it by hand.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,7 +22,7 @@ echo "sdk.dir=$SDK" > local.properties
 
 bash scripts/fetch-deps.sh arm64-v8a
 ./gradlew --no-daemon assembleDebug -Poha.abi=arm64-v8a
-cp app/build/outputs/apk/debug/app-debug.apk OpenHands-Mobile-arm64-v8a.apk
+cp app/build/outputs/apk/debug/app-debug.apk Pocket-Coder-arm64-v8a.apk
 echo
-echo "APK ready: openhands-android/OpenHands-Mobile-arm64-v8a.apk"
+echo "APK ready: openhands-android/Pocket-Coder-arm64-v8a.apk"
 echo "Right-click it in the Explorer and choose Download."

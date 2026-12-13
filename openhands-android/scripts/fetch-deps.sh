@@ -83,4 +83,15 @@ actual="$(sha256sum "$ASSETS/rootfs.tgz" | awk '{print $1}')"
 [ -n "$expected" ] && [ "$expected" = "$actual" ] || { echo "Checksum mismatch for $ROOTFS_FILE" >&2; exit 1; }
 tar -tzf "$ASSETS/rootfs.tgz" | wc -l | tr -d ' ' > "$ASSETS/rootfs.count"
 
+# --- JetBrains Mono (SIL Open Font License) for the terminal ------------------
+mkdir -p "$ASSETS/fonts"
+if curl -fsSL --retry 3 -o "$WORK/jbmono.zip" \
+    https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip; then
+  unzip -o -j -q "$WORK/jbmono.zip" fonts/ttf/JetBrainsMono-Regular.ttf OFL.txt -d "$ASSETS/fonts" \
+    && mv "$ASSETS/fonts/OFL.txt" "$ASSETS/fonts/JetBrainsMono-OFL.txt" \
+    || echo "Warning: couldn't unpack JetBrains Mono; the app will use the system monospace font"
+else
+  echo "Warning: couldn't download JetBrains Mono; the app will use the system monospace font"
+fi
+
 echo "Done: $(ls "$JNI" | tr '\n' ' '), rootfs $(du -h "$ASSETS/rootfs.tgz" | cut -f1), $(cat "$ASSETS/rootfs.count") entries"

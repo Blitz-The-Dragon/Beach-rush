@@ -37,7 +37,7 @@ class SessionService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification())
         if (wakeLock == null) {
             wakeLock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OpenHandsMobile:session")
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PocketCoder:session")
                 .apply { setReferenceCounted(false); acquire() }
         }
         return START_NOT_STICKY
@@ -52,7 +52,7 @@ class SessionService : Service() {
     private fun buildNotification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "OpenHands session", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, "Agent session", NotificationManager.IMPORTANCE_LOW)
         )
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -64,8 +64,8 @@ class SessionService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("OpenHands is running")
-            .setContentText("Tap to return to the agent")
+            .setContentTitle("OpenCode is running")
+            .setContentText("Tap to return to Pocket Coder")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())

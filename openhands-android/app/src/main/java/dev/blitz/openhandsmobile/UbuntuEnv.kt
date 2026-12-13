@@ -127,7 +127,7 @@ class UbuntuEnv(private val ctx: Context) {
         File(ohaDir, "empty").mkdirs()
 
         // Helper scripts (setup, launcher, self-test), refreshed on every launch.
-        val scriptDir = File(rootfs, "opt/openhands-android").apply { mkdirs() }
+        val scriptDir = File(rootfs, "opt/pocket-coder").apply { mkdirs() }
         for (name in ctx.assets.list("scripts").orEmpty()) {
             val f = File(scriptDir, name)
             ctx.assets.open("scripts/$name").use { i -> f.outputStream().use { i.copyTo(it) } }
@@ -171,7 +171,7 @@ class UbuntuEnv(private val ctx: Context) {
             "COLORTERM=truecolor",
             "TMPDIR=/tmp",
             "UV_LINK_MODE=copy",
-            "PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH=/root/.opencode/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
         )
         cmd += inner
         return cmd
