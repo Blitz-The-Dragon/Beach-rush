@@ -39,7 +39,7 @@ pkg_field() { # pkg_field <package> <Field>
     }' "$WORK/Packages"
 }
 
-for pkg in proot libtalloc; do
+for pkg in proot libtalloc libandroid-shmem; do
   file="$(pkg_field "$pkg" Filename)"
   [ -n "$file" ] || { echo "Package $pkg not found in Termux repo" >&2; exit 1; }
   echo "Termux $pkg: $file (depends: $(pkg_field "$pkg" Depends))"
@@ -54,16 +54,19 @@ cp "$WORK/proot/$PREFIX_DIR/libexec/proot/loader" "$JNI/libproot-loader.so"
 talloc="$(find "$WORK/libtalloc/$PREFIX_DIR/lib" -name 'libtalloc.so*' -type f | head -n 1)"
 [ -n "$talloc" ] || { echo "libtalloc.so not found in package" >&2; exit 1; }
 cp "$talloc" "$JNI/libtalloc.so"
+cp "$WORK/libandroid-shmem/$PREFIX_DIR/lib/libandroid-shmem.so" "$JNI/libandroid-shmem.so"
 chmod 755 "$JNI"/*.so
 
+# Every library these need must be an Android system library or one we bundle.
 if command -v readelf >/dev/null; then
-  echo "proot needs:"
-  readelf -d "$JNI/libproot.so" | grep NEEDED || true
-  for lib in $(readelf -d "$JNI/libproot.so" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
-    case "$lib" in
-      libc.so|libdl.so|libm.so|liblog.so|libtalloc.so.2) ;;
-      *) echo "proot needs an unexpected library: $lib" >&2; exit 1 ;;
-    esac
+  for bin in "$JNI"/*.so; do
+    for lib in $(readelf -d "$bin" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+      echo "$(basename "$bin") needs $lib"
+      case "$lib" in
+        libc.so|libdl.so|libm.so|liblog.so|libtalloc.so.2|libandroid-shmem.so) ;;
+        *) echo "Unexpected library dependency: $lib" >&2; exit 1 ;;
+      esac
+    done
   done
 fi
 

@@ -184,7 +184,7 @@ class UbuntuEnv(private val ctx: Context) {
         "TMPDIR" to tmp.path,
         "PROOT_TMP_DIR" to tmp.path,
         "PROOT_LOADER" to File(nativeDir, "libproot-loader.so").path,
-        "LD_LIBRARY_PATH" to libDir.path,
+        "LD_LIBRARY_PATH" to "${libDir.path}:${nativeDir.path}",
         "ANDROID_ROOT" to "/system",
         "ANDROID_DATA" to "/data",
         "LANG" to "C.UTF-8",
